@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>บัญชีส่วนตัว</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="icon" href="./icons/icon-192.png" type="image/png" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- หน้าล็อกอิน -->
+  <section id="authView" class="auth-view">
+    <div class="auth-card">
+      <h1>บัญชีส่วนตัว</h1>
+      <p>เข้าสู่ระบบด้วย Google เพื่อซิงค์รายรับ-รายจ่ายและสีหมวดหมู่ของคุณ</p>
+      <button id="googleLoginBtn" class="btn btn-primary" type="button">
+        เข้าสู่ระบบด้วย Google
+      </button>
+      <p id="authError" class="error-text" hidden></p>
+    </div>
+  </section>
+
+  <!-- หน้าหลัก Dashboard -->
+  <div id="appView" class="app-shell" hidden>
+    <header class="topbar">
+      <div class="month-picker">
+        <button id="prevMonthBtn" class="icon-btn" type="button" aria-label="เดือนก่อนหน้า">&lt;</button>
+        <strong id="monthLabel">มกราคม 2027</strong>
+        <button id="nextMonthBtn" class="icon-btn" type="button" aria-label="เดือนถัดไป">&gt;</button>
+      </div>
+      <div class="topbar-actions">
+        <span id="userEmail" class="user-email"></span>
+        <button id="logoutBtn" class="btn btn-ghost" type="button">ออก</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- การ์ดสรุปยอด -->
+      <section class="card summary-card">
+        <div class="balance-block">
+          <span class="muted">ยอดคงเหลือสุทธิ</span>
+          <div id="netBalanceText" class="balance-amount">0.00 ฿</div>
+        </div>
+        <div class="summary-grid">
+          <div class="mini-stat">
+            <span class="muted">ยอดยกมา</span>
+            <strong id="carryOverText">0.00 ฿</strong>
+          </div>
+          <div class="mini-stat">
+            <span class="muted">เงินเข้าเดือนนี้</span>
+            <strong id="monthIncomeText" class="text-income">0.00 ฿</strong>
+          </div>
+          <div class="mini-stat">
+            <span class="muted">เงินออกเดือนนี้</span>
+            <strong id="monthExpenseText" class="text-expense">0.00 ฿</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- กราฟ Doughnut + Legend เปลี่ยนสี -->
+      <section class="card chart-section">
+        <div class="section-head">
+          <h2>สัดส่วนรายจ่ายรายเดือน</h2>
+          <button id="openAllTxBtn" class="btn btn-ghost btn-sm" type="button">
+            ดูทั้งหมด
+          </button>
+        </div>
+        <div class="chart-wrap" title="กดเพื่อดูรายการทั้งหมด">
+          <canvas id="expenseChart"></canvas>
+          <div id="chartEmpty" class="empty-overlay" hidden>ยังไม่มีรายจ่ายในเดือนนี้</div>
+        </div>
+        <div id="categoryLegend" class="legend-list"></div>
+      </section>
+
+      <!-- รายการด้านล่าง -->
+      <section class="card">
+        <div class="section-head">
+          <h2>รายการในเดือนนี้</h2>
+          <span id="txCountText" class="muted">0 รายการ</span>
+        </div>
+        <ul id="mainTxList" class="tx-list"></ul>
+      </section>
+    </main>
+
+    <!-- ปุ่มเพิ่มรายการใหม่ -->
+    <button id="openAddBtn" class="fab" type="button" aria-label="เพิ่มรายการใหม่">+</button>
+  </div>
+
+  <!-- Modal แสดงรายการ (รองรับ Drill-down จากกราฟ / หมวดหมู่ + Date Picker + โหมดแก้ไข) -->
+  <div id="listModal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <div>
+          <h3 id="modalTitle">รายการ</h3>
+          <p id="modalSubtitle" class="muted"></p>
+        </div>
+        <div class="modal-head-actions">
+          <button id="toggleEditModeBtn" class="btn btn-secondary btn-sm" type="button">แก้ไข</button>
+          <button id="closeListModalBtn" class="icon-btn" type="button" aria-label="ปิด">✕</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <label class="inline-field">
+          <span>กรองวันที่</span>
+          <input id="modalDateFilter" type="date" />
+        </label>
+        <button id="clearModalDateBtn" class="btn btn-ghost btn-sm" type="button">ดูทั้งเดือน</button>
+      </div>
+
+      <p id="editHint" class="edit-hint" hidden>
+        โหมดแก้ไข: กดเลือกรายการที่ต้องการแก้ไขหรือลบ
+      </p>
+
+      <ul id="modalTxList" class="tx-list modal-tx-list"></ul>
+    </div>
+  </div>
+
+  <!-- Modal เพิ่ม / แก้ไขรายการ -->
+  <div id="formModal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="formTitle">เพิ่มรายการใหม่</h3>
+        <button id="closeFormModalBtn" class="icon-btn" type="button" aria-label="ปิด">✕</button>
+      </div>
+
+      <form id="txForm" class="tx-form">
+        <input id="txIdInput" type="hidden" />
+
+        <label class="field">
+          <span>ชื่อรายการ</span>
+          <input id="txTitleInput" type="text" required placeholder="เช่น ข้าวกระเพรา, เงินเดือน" />
+        </label>
+
+        <div class="two-col">
+          <label class="field">
+            <span>จำนวนเงิน (บาท)</span>
+            <input id="txAmountInput" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00" />
+          </label>
+
+          <label class="field">
+            <span>วันที่</span>
+            <input id="txDateInput" type="date" required />
+          </label>
+        </div>
+
+        <div class="two-col">
+          <label class="field">
+            <span>ประเภท</span>
+            <select id="txTypeInput">
+              <option value="expense" selected>เงินออก</option>
+              <option value="income">เงินเข้า</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>หมวดหมู่</span>
+            <select id="txCategoryInput"></select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>หมายเหตุ (ไม่บังคับ)</span>
+          <input id="txNoteInput" type="text" placeholder="รายละเอียดเพิ่มเติม..." />
+        </label>
+
+        <div class="form-actions">
+          <button id="deleteTxBtn" class="btn btn-danger" type="button" hidden>ลบรายการ</button>
+          <div class="form-actions-right">
+            <button id="cancelFormBtn" class="btn btn-ghost" type="button">ยกเลิก</button>
+            <button class="btn btn-primary" type="submit">บันทึก</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
