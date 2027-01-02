@@ -20,7 +20,15 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+  setPersistence,
+  browserLocalPersistence
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 const CATEGORIES = {
   expense: [
     "ค่าเดินทาง",
@@ -179,6 +187,7 @@ function escapeHtml(str) {
 googleLoginBtn.addEventListener("click", async () => {
   authError.hidden = true;
   try {
+    await setPersistence(auth, browserLocalPersistence);
     await signInWithPopup(auth, provider);
   } catch (err) {
     authError.textContent = err.message || "เข้าสู่ระบบไม่สำเร็จ";
